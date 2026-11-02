@@ -4,6 +4,16 @@ dist/
 dist-ssr/
 *.local
 
+# tsc -b 的增量产物：vite.config.ts 会被编译出 .js/.d.ts，不要提交
+*.tsbuildinfo
+vite.config.js
+vite.config.d.ts
+# vite 进程被中断时留下的临时打包配置
+vite.config.js.timestamp-*
+
+# 工作区笔记（本地记忆，不入库）
+/.workbuddy/
+
 # 环境变量（不要提交任何 .env 变体）
 .env
 .env.*
