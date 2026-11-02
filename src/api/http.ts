@@ -79,20 +79,30 @@ function toApiError(error: AxiosError<Envelope<unknown>>): ApiError {
   return new ApiError(-1, '网络异常，请确认后端已启动')
 }
 
+export interface RequestConfig extends AxiosRequestConfig {
+  /**
+   * 静默失败：不弹全局错误提示，由调用方自己决定怎么展示。
+   * 用于概览这类「并发多个统计请求，坏一个不该糊一屏 toast」的场景。
+   */
+  silent?: boolean
+}
+
 /** 业务请求：直接拿到 data，失败统一抛 ApiError 并弹提示。 */
-export async function request<T>(config: AxiosRequestConfig): Promise<T> {
+export async function request<T>(config: RequestConfig): Promise<T> {
+  // silent 是前端自用开关，不带到 axios 的请求配置里
+  const { silent, ...axiosConfig } = config
   try {
-    const resp = await http.request<Envelope<T>>(config)
+    const resp = await http.request<Envelope<T>>(axiosConfig)
     return resp.data.data
   } catch (error) {
     const err = error as AxiosError<Envelope<unknown>>
     // access token 过期：静默刷新一次后重放原请求
-    if (err.response?.status === 401 && !config.url?.includes('/auth/')) {
+    if (err.response?.status === 401 && !axiosConfig.url?.includes('/auth/')) {
       const token = await refreshAccessToken()
       if (token) {
         const retried = await http.request<Envelope<T>>({
-          ...config,
-          headers: { ...config.headers, Authorization: `Bearer ${token}` },
+          ...axiosConfig,
+          headers: { ...axiosConfig.headers, Authorization: `Bearer ${token}` },
         })
         return retried.data.data
       }
@@ -100,7 +110,7 @@ export async function request<T>(config: AxiosRequestConfig): Promise<T> {
       if (location.pathname !== '/login') location.href = '/login'
     }
     const apiError = toApiError(err)
-    if (apiError.code !== 40100) message.error(apiError.message)
+    if (apiError.code !== 40100 && !silent) message.error(apiError.message)
     throw apiError
   }
 }

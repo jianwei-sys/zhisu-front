@@ -1,5 +1,5 @@
 import { request } from './http'
-import type { DormAssignment, DormBed, DormBuilding, DormRoom, Ticket } from './types'
+import type { DormAssignment, DormBed, DormBuilding, DormRoom } from './types'
 
 export interface PageQuery {
   page?: number
@@ -25,8 +25,13 @@ export const roomApi = {
 }
 
 export const bedApi = {
-  list: (params: { room_id?: number; building_id?: number; status?: number }) =>
-    request<DormBed[]>({ url: '/dorm/beds', method: 'GET', params: { ...params, size: 200 } }),
+  /** size 走后端上限 100；需要全量时用 api/paging.ts 的 fetchAllPages 翻页 */
+  list: (params: PageQuery & { room_id?: number; building_id?: number; status?: number }) =>
+    request<DormBed[]>({
+      url: '/dorm/beds',
+      method: 'GET',
+      params: { size: 100, ...params },
+    }),
 }
 
 export const assignmentApi = {
@@ -34,18 +39,12 @@ export const assignmentApi = {
     request<DormAssignment[]>({ url: '/dorm/assignments', method: 'GET', params }),
   create: (data: { student_id: number; bed_id: number; check_in_date?: string; remark?: string }) =>
     request<DormAssignment>({ url: '/dorm/assignments', method: 'POST', data }),
-  transfer: (id: number, data: { bed_id: number; remark?: string }) =>
+  transfer: (id: number, data: { bed_id: number; check_in_date?: string; remark?: string }) =>
     request<DormAssignment>({ url: `/dorm/assignments/${id}/transfer`, method: 'POST', data }),
   checkout: (id: number, data: { check_out_date?: string; remark?: string } = {}) =>
     request<DormAssignment>({ url: `/dorm/assignments/${id}/checkout`, method: 'POST', data }),
+  /** 学生端「我的宿舍」：只看自己，接口不需要权限码，未入住时后端返回 404 */
+  myAssignment: () =>
+    request<DormAssignment>({ url: '/dorm/assignments/me', method: 'GET' }),
 }
 
-export const ticketApi = {
-  list: (params: PageQuery & { status?: number }) =>
-    request<Ticket[]>({ url: '/tickets', method: 'GET', params }),
-  transition: (
-    id: number,
-    action: 'approve' | 'reject' | 'dispatch' | 'complete' | 'cancel',
-    data: { opinion?: string; current_handler_id?: number } = {},
-  ) => request<unknown>({ url: `/tickets/${id}/${action}`, method: 'POST', data }),
-}

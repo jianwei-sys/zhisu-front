@@ -18,7 +18,8 @@ interface AuthContextValue {
   permissions: string[]
   /** 是否已经完成一次身份恢复，避免刷新页面时路由守卫误判 */
   ready: boolean
-  signIn: (username: string, password: string) => Promise<void>
+  /** 返回登录后的权限数组，调用方据此决定落到学生端还是管理端 */
+  signIn: (username: string, password: string) => Promise<string[]>
   signOut: () => Promise<void>
   can: (perm: string) => boolean
 }
@@ -68,6 +69,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     localStorage.setItem(PERM_KEY, JSON.stringify(result.permissions ?? []))
     setPermissions(result.permissions ?? [])
     setUser(result.user)
+    return result.permissions ?? []
   }, [])
 
   const signOut = useCallback(async () => {

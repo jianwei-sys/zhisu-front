@@ -3,6 +3,7 @@ import { Button, Card, Form, Input, Typography, message } from 'antd'
 import { LockOutlined, UserOutlined } from '@ant-design/icons'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../store/auth'
+import { homePath } from '../utils/roleHome'
 
 interface LoginForm {
   username: string
@@ -10,20 +11,20 @@ interface LoginForm {
 }
 
 export default function LoginPage() {
-  const { user, signIn } = useAuth()
+  const { user, permissions, signIn } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
   const [loading, setLoading] = useState(false)
 
-  if (user) return <Navigate to="/dashboard" replace />
+  if (user) return <Navigate to={homePath(permissions)} replace />
 
   const onFinish = async (values: LoginForm) => {
     setLoading(true)
     try {
-      await signIn(values.username, values.password)
+      const granted = await signIn(values.username, values.password)
       message.success('登录成功')
       const from = (location.state as { from?: string } | null)?.from
-      navigate(from && from !== '/login' ? from : '/dashboard', { replace: true })
+      navigate(from && from !== '/login' ? from : homePath(granted), { replace: true })
     } catch {
       // 错误提示已由请求层统一弹出
     } finally {

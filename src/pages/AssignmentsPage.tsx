@@ -4,9 +4,8 @@ import {
   Button,
   DatePicker,
   Form,
-  InputNumber,
+  Input,
   Modal,
-  Popconfirm,
   Select,
   Space,
   Table,
@@ -17,8 +16,12 @@ import { LoginOutlined, ReloadOutlined, SwapOutlined } from '@ant-design/icons'
 import type { ColumnsType } from 'antd/es/table'
 import dayjs, { type Dayjs } from 'dayjs'
 import { assignmentApi, bedApi, buildingApi, roomApi } from '../api/dorm'
+import { studentApi } from '../api/org'
 import { ASSIGN_STATUS, BED_STATUS, type DormAssignment } from '../api/types'
 import { useAuth } from '../store/auth'
+import { useDebounced } from '../utils/useDebounced'
+import TransferModal from '../components/dorm/TransferModal'
+import CheckoutModal from '../components/dorm/CheckoutModal'
 
 interface AssignForm {
   building_id: number
@@ -33,6 +36,8 @@ export default function AssignmentsPage() {
   const qc = useQueryClient()
   const { can } = useAuth()
   const [open, setOpen] = useState(false)
+  const [transferRow, setTransferRow] = useState<DormAssignment | null>(null)
+  const [checkoutRow, setCheckoutRow] = useState<DormAssignment | null>(null)
   const [form] = Form.useForm<AssignForm>()
   const buildingId = Form.useWatch('building_id', form)
   const roomId = Form.useWatch('room_id', form)
@@ -52,6 +57,24 @@ export default function AssignmentsPage() {
     queryFn: () => bedApi.list({ room_id: roomId }),
     enabled: !!roomId,
   })
+  // 学生下拉改用组织域档案，取代手填 user_id（住宿分配的 student_id 就是 sys_user.id）
+  // 列表里这份只用于把 id 翻成学号（前 100 条），下拉走下面的远程按学号搜索
+  const students = useQuery({
+    queryKey: ['org-options', 'students'],
+    queryFn: () => studentApi.list({ size: 100 }),
+    staleTime: 60_000,
+  })
+  const [studentKw, setStudentKw] = useState('')
+  const studentKwDebounced = useDebounced(studentKw)
+  const studentSearch = useQuery({
+    queryKey: ['org-options', 'students', { kw: studentKwDebounced }],
+    queryFn: () => studentApi.list({ student_no: studentKwDebounced.trim() || undefined, size: 50 }),
+    enabled: open && !!studentKwDebounced.trim(),
+    staleTime: 30_000,
+  })
+  const studentOptions = (
+    (studentKwDebounced.trim() ? studentSearch.data : students.data) ?? []
+  ).map((st) => ({ value: st.user_id, label: `${st.student_no} · user_id ${st.user_id}` }))
 
   const invalidate = () => {
     qc.invalidateQueries({ queryKey: ['assignments'] })
@@ -75,15 +98,8 @@ export default function AssignmentsPage() {
     },
   })
 
-  const checkout = useMutation({
-    mutationFn: (id: number) => assignmentApi.checkout(id),
-    onSuccess: () => {
-      message.success('已退宿，床位释放')
-      invalidate()
-    },
-  })
-
   const openAssign = () => {
+    setStudentKw('')
     form.resetFields()
     form.setFieldsValue({ check_in_date: dayjs() })
     setOpen(true)
@@ -91,7 +107,15 @@ export default function AssignmentsPage() {
 
   const columns: ColumnsType<DormAssignment> = [
     { title: '记录号', dataIndex: 'id', width: 90 },
-    { title: '学生 user_id', dataIndex: 'student_id', width: 120 },
+    {
+      title: '学生',
+      dataIndex: 'student_id',
+      width: 160,
+      render: (v: number) => {
+        const s = students.data?.find((x) => x.user_id === v)
+        return s ? `${s.student_no}（#${v}）` : `#${v}`
+      },
+    },
     {
       title: '楼栋',
       dataIndex: 'building_id',
@@ -113,14 +137,28 @@ export default function AssignmentsPage() {
     },
     {
       title: '操作',
-      width: 120,
+      width: 170,
       render: (_, row) =>
         can('dorm:assignment:manage') && row.status === 1 ? (
-          <Popconfirm title="确认办理退宿？" onConfirm={() => checkout.mutate(row.id)}>
-            <Button type="link" size="small" danger icon={<LoginOutlined />}>
+          <Space size={0}>
+            <Button
+              type="link"
+              size="small"
+              icon={<SwapOutlined />}
+              onClick={() => setTransferRow(row)}
+            >
+              调宿
+            </Button>
+            <Button
+              type="link"
+              size="small"
+              danger
+              icon={<LoginOutlined />}
+              onClick={() => setCheckoutRow(row)}
+            >
               退宿
             </Button>
-          </Popconfirm>
+          </Space>
         ) : null,
     },
   ]
@@ -189,11 +227,21 @@ export default function AssignmentsPage() {
           </Form.Item>
           <Form.Item
             name="student_id"
-            label="学生 user_id"
-            rules={[{ required: true, message: '请输入学生 user_id' }]}
-            tooltip="当前系统以 sys_user.id 标识学生"
+            label="学生"
+            rules={[{ required: true, message: '请选择学生' }]}
+            tooltip="从学生档案里选，提交的是该学生的 user_id；档案里没有就去「组织档案 → 学生档案」先录入"
           >
-            <InputNumber min={1} style={{ width: '100%' }} />
+            <Select
+              showSearch
+              filterOption={false}
+              onSearch={setStudentKw}
+              loading={studentSearch.isFetching}
+              notFoundContent={
+                (students.data?.length ?? 0) === 0 ? '学生档案为空，请先去组织档案录入' : undefined
+              }
+              placeholder="输入学号搜索（支持模糊）"
+              options={studentOptions}
+            />
           </Form.Item>
           <Form.Item name="check_in_date" label="入住日期">
             <DatePicker style={{ width: '100%' }} />
@@ -203,6 +251,9 @@ export default function AssignmentsPage() {
           </Form.Item>
         </Form>
       </Modal>
+
+      <TransferModal assignment={transferRow} onClose={() => setTransferRow(null)} />
+      <CheckoutModal assignment={checkoutRow} onClose={() => setCheckoutRow(null)} />
     </>
   )
 }
