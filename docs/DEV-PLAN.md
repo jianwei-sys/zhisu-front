@@ -141,6 +141,7 @@ docs/         规划与说明文档
 - 后端：https://github.com/jianwei-sys/zhisu
 - 前端：https://github.com/jianwei-sys/zhisu-front
 - 接口清单 `docs/API.md` 与 `docs/openapi.json` 由 `scripts/gen-api.py` 生成，后端接口变更后重跑，**不要手改**。
+- 交接总览 `docs/HANDOVER.md`：现状、启动步骤、代码约定、功能清单、坑位、未做项与优先级，接手先读这份。
 - 后端缺口说明 `docs/BACKEND-GAP-rbac-permissions.md`：权限管理写操作被阻塞的原因、需要补的 3 个只读接口与验收清单，可直接交给后端。
 - 后端缺口说明 `docs/BACKEND-GAP-student-end.md`：学生端三处 P0（账单本人范围、房间号解析、seed_rbac 权限）+ 两条 P1（工单 status 参数、列表 total），含证据与 curl 验收命令，可直接交给后端。
 

@@ -47,9 +47,13 @@ npm run dev        # http://localhost:5173
 
 | 文件 | 用途 |
 |---|---|
+| [`docs/HANDOVER.md`](docs/HANDOVER.md) | 交接总览：现状、启动步骤、代码约定、已完成清单、必须知道的坑、未做项与优先级 |
+| [`docs/SUMMARY-FRONTEND.md`](docs/SUMMARY-FRONTEND.md) | 前端总结：现状、问题与未来规划 |
+| [`docs/HANDOVER-FE-BE.md`](docs/HANDOVER-FE-BE.md) | 前后端交接：公共约定、数据范围行为、未对齐清单、联调与验收 |
+| [`docs/MIGRATION-TO-HOME.md`](docs/MIGRATION-TO-HOME.md) | 搬迁方案：要带走什么、数据库导出与恢复、环境清单、AI 开场白 |
 | [`docs/FRONTEND-SPEC.md`](docs/FRONTEND-SPEC.md) | 开发交接规格书：模块需求、业务流程、状态机、交互规范、后端已知坑与缺口 |
 | [`docs/DEV-PLAN.md`](docs/DEV-PLAN.md) | 总体规划与进度：模块进度表、变更日志。新增业务时同步更新 |
-| [`docs/API.md`](docs/API.md) | 接口清单（124 个操作，含权限码与请求响应模型），由脚本生成，勿手改 |
+| [`docs/API.md`](docs/API.md) | 接口清单（含权限码与请求响应模型），由脚本生成，勿手改 |
 | [`docs/openapi.json`](docs/openapi.json) | 机器可读契约，可用 openapi-typescript 生成 TS 类型 |
 
 后端接口变更后重跑生成脚本即可刷新接口清单：
